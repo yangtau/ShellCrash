@@ -15,6 +15,8 @@ accept_ports=$(echo "$fw_wan_ports,$vms_port,$sss_port" | sed "s/,,/,/g ;s/^,// 
 #重置iptables相关规则
 ckcmd iptables && {
 	ckcmd iptables && iptables -h | grep -q '\-w' && iptable='iptables -w' || iptable=iptables
+	#MASQUERADE规则
+	[ -n "$masq_subnet" ] && $iptable -t nat -D POSTROUTING -s $masq_subnet ! -d $masq_subnet -j MASQUERADE 2>/dev/null
 	#dns
 	$iptable -t nat -D PREROUTING -p tcp --dport 53 -j shellcrash_dns 2>/dev/null
 	$iptable -t nat -D PREROUTING -p udp --dport 53 -j shellcrash_dns 2>/dev/null
@@ -70,6 +72,8 @@ ckcmd iptables && {
 #重置ipv6规则
 ckcmd ip6tables && {
 	ckcmd ip6tables && ip6tables -h | grep -q '\-w' && ip6table='ip6tables -w' || ip6table=ip6tables
+	#MASQUERADE规则
+	[ -n "$masq_subnet6" ] && $ip6table -t nat -D POSTROUTING -s $masq_subnet6 ! -d $masq_subnet6 -j MASQUERADE 2>/dev/null
 	#dns
 	$ip6table -t nat -D PREROUTING -p tcp --dport 53 -j shellcrashv6_dns 2>/dev/null
 	$ip6table -t nat -D PREROUTING -p udp --dport 53 -j shellcrashv6_dns 2>/dev/null

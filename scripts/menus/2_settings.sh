@@ -288,7 +288,8 @@ set_redir_mod() { #路由模式设置
 set_fw_filter(){ #流量过滤
 	[ -z "$common_ports" ] && common_ports=ON
 	[ -z "$quic_rj" ] && quic_rj=OFF
-    [ -z "$cn_ip_route" ] && cn_ip_route=OFF	
+    [ -z "$cn_ip_route" ] && cn_ip_route=OFF
+	[ -z "$masq_subnet" ] && masq_subnet_status='OFF' || masq_subnet_status='ON'
 	touch "$CRASHDIR"/configs/mac "$CRASHDIR"/configs/ip_filter
 	[ -z "$(cat "$CRASHDIR"/configs/mac "$CRASHDIR"/configs/ip_filter 2>/dev/null)" ] && mac_return=OFF || mac_return=ON
 	echo "-----------------------------------------------"
@@ -298,6 +299,7 @@ set_fw_filter(){ #流量过滤
     echo -e " 4 过滤CN_IP列表:	\033[36m$cn_ip_route\033[0m	————优化性能，不兼容Fake-ip"
 	echo -e " 5 自定义透明路由ipv4网段:	适合vlan等复杂网络环境"
 	echo -e " 6 自定义保留地址ipv4网段:	需要以保留地址为访问目标的环境"
+	echo -e " 7 启用MASQUERADE:	\033[36m$masq_subnet_status\033[0m	————mesh子路由流量回流"
     echo "-----------------------------------------------"
     echo -e " 0 返回上级菜单 \033[0m"
     echo "-----------------------------------------------"
@@ -378,6 +380,10 @@ set_fw_filter(){ #流量过滤
             echo -e "\033[31m输入有误，操作已取消！\033[0m"
         fi
         sleep 1
+        set_fw_filter
+	;;
+    7)
+        set_masq_subnet
         set_fw_filter
 	;;
     *)
@@ -497,6 +503,47 @@ set_cust_host_ipv4() { #自定义ipv4透明路由网段
 		fi
 		sleep 1
 		set_cust_host_ipv4
+		;;
+	esac
+}
+set_masq_subnet() {
+	echo "-----------------------------------------------"
+	echo -e "\033[33m说明：\033[0m此功能用于mesh子路由设备，使流量能正确回流到主路由设备"
+	echo -e "\033[33m说明：\033[0m将在POSTROUTING链最前面添加MASQUERADE规则"
+	echo -e "\033[33m示例规则：\033[36m-A POSTROUTING -s <subnet> ! -d <subnet> -j MASQUERADE\033[0m"
+	echo "-----------------------------------------------"
+	[ -n "$masq_subnet" ] && echo -e "当前配置的子网：\033[36m$masq_subnet\033[0m"
+	echo "-----------------------------------------------"
+	echo -e " 1 设置MASQUERADE子网"
+	echo -e " 2 移除MASQUERADE配置"
+	echo -e " 0 返回上级菜单"
+	echo "-----------------------------------------------"
+	read -p "请输入对应数字 > " num
+	case "$num" in
+	1)
+		echo "-----------------------------------------------"
+		echo -e "请输入需要MASQUERADE的子网地址"
+		echo -e "示例：\033[36m192.168.31.0/24\033[0m"
+		read -p "请输入子网 > " text
+		if [ -n "$(echo $text | grep -Eo '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$')" ]; then
+			masq_subnet="$text"
+			setconfig masq_subnet "$masq_subnet"
+			echo -e "已设置MASQUERADE子网为：\033[32m$masq_subnet\033[0m"
+		else
+			echo -e "\033[31m输入有误，请输入正确的子网地址！\033[0m"
+		fi
+		sleep 1
+		set_masq_subnet
+		;;
+	2)
+		unset masq_subnet
+		setconfig masq_subnet
+		echo -e "\033[32m已移除MASQUERADE配置！\033[0m"
+		sleep 1
+		;;
+	0) ;;
+	*)
+		errornum
 		;;
 	esac
 }

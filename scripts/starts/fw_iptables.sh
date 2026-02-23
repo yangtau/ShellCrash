@@ -167,6 +167,11 @@ start_ipt_wan() { #iptables公网防火墙
 	ckcmd ip6tables && $ip6table -I INPUT -i lo -j ACCEPT
 }
 start_iptables() { #iptables配置总入口
+    #添加MASQUERADE规则(mesh子路由流量回流)
+    [ -n "$masq_subnet" ] && {
+        $iptable -t nat -I POSTROUTING -s $masq_subnet ! -d $masq_subnet -j MASQUERADE
+        ckcmd ip6tables && [ -n "$masq_subnet6" ] && $ip6table -t nat -I POSTROUTING -s $masq_subnet6 ! -d $masq_subnet6 -j MASQUERADE
+    }
     #启动公网访问防火墙
     [ "$fw_wan" != OFF ] && start_ipt_wan
     #分模式设置流量劫持

@@ -160,6 +160,12 @@ start_nftables() { #nftables配置总入口
     #初始化nftables
     nft add table inet shellcrash 2>/dev/null
     nft flush table inet shellcrash 2>/dev/null
+    #添加MASQUERADE规则(mesh子路由流量回流)
+    [ -n "$masq_subnet" ] && {
+        nft add chain inet shellcrash masq_postrouting { type nat hook postrouting priority 100 \; }
+        nft add rule inet shellcrash masq_postrouting ip saddr $masq_subnet ip daddr != $masq_subnet masquerade
+        [ -n "$masq_subnet6" ] && nft add rule inet shellcrash masq_postrouting ip6 saddr $masq_subnet6 ip6 daddr != $masq_subnet6 masquerade
+    }
     #公网访问防火墙
     [ "$fw_wan" != OFF ] && [ "$systype" != 'container' ] && start_nft_wan
     #启动DNS劫持
